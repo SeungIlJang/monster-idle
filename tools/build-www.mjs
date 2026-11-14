@@ -60,8 +60,14 @@ if (fs.existsSync(layerDir)) {
 
 // 게임 본체 → game.html (오프라인 폴백)
 fs.copyFileSync(path.join(HERE, 'index.html'), path.join(OUT, 'game.html'));
-// OTA 로더 → index.html (앱 진입점)
-fs.copyFileSync(path.join(HERE, 'tools', 'ota-loader.html'), path.join(OUT, 'index.html'));
+// App Store 심사용 iOS 번들은 다운로드 가능한 원격 코드를 실행하지 않고,
+// 제출된 바이너리 안의 고정된 게임 본체를 직접 진입점으로 사용한다.
+// Android/OTA 기본 빌드는 기존 로더 동작을 그대로 유지한다.
+const iosStoreBuild = process.env.IOS_STORE_BUILD === '1';
+fs.copyFileSync(
+  iosStoreBuild ? path.join(HERE, 'index.html') : path.join(HERE, 'tools', 'ota-loader.html'),
+  path.join(OUT, 'index.html'),
+);
 (function walk(p) {
   for (const e of fs.readdirSync(p, { withFileTypes: true })) {
     const q = path.join(p, e.name);
@@ -72,4 +78,5 @@ fs.copyFileSync(path.join(HERE, 'tools', 'ota-loader.html'), path.join(OUT, 'ind
 
 console.log(`www/ 생성 · 파일 ${files}개 · ${(bytes / 1048576).toFixed(1)}MB`
   + (dropped ? `  (층을 갖춘 통짜 배경 ${dropped}장 제외 — ${(droppedBytes / 1048576).toFixed(1)}MB 절약)` : ''));
+if (iosStoreBuild) console.log('iOS App Store 고정 번들: 원격 OTA 로더 제외');
 console.log('다음: npx cap sync android');
