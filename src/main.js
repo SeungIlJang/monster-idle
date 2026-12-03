@@ -2,7 +2,7 @@
 // 언어팩이 가장 먼저 — balance.json 의 이름을 이 언어로 덮어쓰고(i18n.js) 고정 글자를 채운다
 import { t, applyStatic } from './i18n.js';
 import { B } from './balance.js';
-import { S, load, save, holdSaveTime } from './state.js';
+import { S, load, loadNative, save, holdSaveTime } from './state.js';
 import { enterStage, tick, setEventHandler, MODE, R, powerPulse } from './combat.js';
 import { initRender, render, preloadFor, resize, bgAdvance } from './render.js';
 import { initUI, refresh, toast } from './ui.js';
@@ -16,6 +16,8 @@ import * as sfx from './audio.js';
 import { DEV } from './dev-flags.js';
 
 load();
+// 온라인(원격)·오프라인(번들) 출처가 세이브를 나눠 갖지 않게 기기 저장소 사본을 읽는다(state.js)
+await loadNative();
 applyStatic();
 
 initAds().then(ok => console.log('[ads]', ok ? 'AdMob 초기화 완료' : (isNative() ? 'AdMob 실패 — 시뮬' : '웹 — 시뮬레이션')));
@@ -143,12 +145,12 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-setInterval(save, 5000);
+setInterval(() => save(), 5000);
 addEventListener('visibilitychange', () => {
-  if (document.hidden) { save(); sfx.suspend(); }
+  if (document.hidden) { save(true); sfx.suspend(); }
   else sfx.resume();          // 밀린 소리는 suspend 에서 버렸으므로 몰아 울리지 않는다
 });
-addEventListener('pagehide', save);
+addEventListener('pagehide', () => save(true));
 // 패널을 열고 닫을 때 캔버스 크기가 바뀔 수 있다
 new ResizeObserver(resize).observe(document.getElementById('game'));
 

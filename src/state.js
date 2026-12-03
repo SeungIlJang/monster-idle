@@ -147,6 +147,69 @@ export function load() {
   return S;
 }
 
+// ── 기기 저장소 사본 ─────────────────────────────────────────
+// 안드로이드 앱은 온라인이면 원격(seungiljang.github.io)에서, 오프라인이면 번들(https://localhost)에서
+// 게임을 연다(tools/ota-loader.html). **localStorage 는 출처마다 따로**라 그대로 두면 세이브가 둘로 갈린다 —
+// 지하철에서 켜면 처음부터 시작하는 것처럼 보인다.
+// Capacitor Preferences 는 출처와 무관한 기기 저장소다. 저장할 때마다 사본을 거기에도 적고,
+// 켤 때 그 사본을 읽어 온다. 플러그인이 없는 환경(웹 · 플러그인 없는 구버전 앱)에서는 아무것도 안 한다.
+const MERGED = KEY + '.merged';     // 이 출처의 localStorage 세이브를 기기 사본과 한 번 견줬다는 표시
+const nativeStore = () => globalThis.Capacitor?.Plugins?.Preferences ?? null;
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+const serialize = () => JSON.stringify(S, (k, v) => v === -Infinity ? '-inf' : v === Infinity ? 'inf' : v);
+
+/**
+ * load() 다음에 부른다. 기기 사본이 있으면 그걸로 S 를 바꾼다.
+ *
+ * 고르는 규칙:
+ *  - 기기 사본이 없다 → 지금 localStorage 세이브를 그대로 쓰고 사본으로 올린다.
+ *  - 이 출처에서 **처음** 견준다 → 평생 기록(life)이 높은 쪽, 같으면 나중에 저장한 쪽.
+ *    이 수정 전에 이미 둘로 갈린 세이브가 있을 수 있다. 시각만 보면 오프라인에서 5분 한 새 게임이
+ *    몇 주 키운 본 세이브를 덮는다. life 는 환생해도 안 줄어드는 값이라 "더 키운 쪽" 을 가린다.
+ *  - 그 뒤로는 **항상 기기 사본**. 초기화(wipe)한 뒤 다른 출처의 옛 세이브가 되살아나면 안 된다.
+ * @returns {Promise<boolean>} S 를 기기 사본으로 바꿨으면 true
+ */
+export async function loadNative() {
+  const P = nativeStore();
+  if (!P) return false;
+  let swapped = false;
+  try {
+    // 브리지가 대답하지 않아도 부팅이 멈추면 안 된다
+    const { value } = await withTimeout(P.get({ key: KEY }), 2000);
+    const remote = value ? migrate(reviveNumbers(JSON.parse(value))) : null;
+    let hasLocal = false, merged = false;
+    try { hasLocal = !!localStorage.getItem(KEY); merged = !!localStorage.getItem(MERGED); } catch {}
+    if (remote) {
+      const localWins = hasLocal && !merged &&
+        (S.life > remote.life || (S.life === remote.life && (S.t || 0) > (remote.t || 0)));
+      if (!localWins) { S = remote; swapped = true; }
+    }
+    try { localStorage.setItem(MERGED, '1'); } catch {}
+    nativeOK = true;
+    if (!swapped && hasLocal) mirror(serialize(), true);
+  } catch (e) {
+    // 읽지 못했으면 **쓰지도 않는다** — 못 읽은 채로 쓰면 더 키운 사본을 덮을 수 있다
+    console.warn('기기 저장소 로드 실패 — 이번 실행은 localStorage 만 쓴다', e);
+  }
+  return swapped;
+}
+
+let nativeOK = false;        // loadNative 가 읽기에 성공한 뒤에만 쓴다
+let mirrorAt = 0, mirrorTimer = 0, mirrorRaw = '';
+/** 기기 사본 쓰기. 자동 강화가 0.25초마다 저장하므로 3초에 한 번으로 줄인다(force 는 즉시). */
+function mirror(raw, force) {
+  const P = nativeOK && nativeStore();
+  if (!P) return;
+  mirrorRaw = raw;
+  const write = () => {
+    clearTimeout(mirrorTimer); mirrorTimer = 0;
+    mirrorAt = Date.now();
+    P.set({ key: KEY, value: mirrorRaw }).catch(e => console.warn('기기 저장소 저장 실패', e));
+  };
+  if (force || Date.now() - mirrorAt >= 3000) write();
+  else if (!mirrorTimer) mirrorTimer = setTimeout(write, 3000 - (Date.now() - mirrorAt));
+}
+
 // 오프라인 보상을 **받기 전에는** 저장 시각을 붙잡아 둔다(main.js 가 건다).
 // 첫 화면은 5초마다 · 페이지를 떠날 때 저장한다. 그때 시각이 '지금' 으로 바뀌면
 // 첫 화면에서 언어를 바꿔 새로고침했을 때 쌓여 있던 오프라인 보상이 통째로 사라진다.
@@ -157,13 +220,15 @@ export function holdSaveTime(t) { heldT = t || 0; }
 // 다음 실행이 '세이브가 없는 첫 실행' 이 아니게 된다 — 지우는 쪽은 전부 바로 새로고침한다
 let frozen = false;
 
-export function save() {
+/** @param {boolean} [now] 기기 사본도 미루지 않고 바로 쓴다 — 앱이 뒤로 갈 때 */
+export function save(now) {
   if (frozen) return;
   S.t = heldT || Date.now();
   try {
     // -Infinity 는 JSON 에서 null 이 되므로 문자열로 보존
-    localStorage.setItem(KEY, JSON.stringify(S, (k, v) =>
-      v === -Infinity ? '-inf' : v === Infinity ? 'inf' : v));
+    const raw = serialize();
+    localStorage.setItem(KEY, raw);
+    mirror(raw, now === true);
   } catch (e) {
     console.warn('세이브 저장 실패', e);
   }
@@ -183,4 +248,6 @@ export function wipe() {
   try { localStorage.removeItem(KEY); } catch {}
   S = defaults();
   frozen = true;
+  // 기기 사본도 새 게임으로 덮는다 — 안 그러면 다음 실행 때 loadNative 가 지운 세이브를 되살린다
+  mirror(serialize(), true);
 }
