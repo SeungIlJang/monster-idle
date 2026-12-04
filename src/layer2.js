@@ -118,9 +118,15 @@ export function collectResearch() {
   S.rs.startAt = 0;
   return true;
 }
+// 광고로 30분 단축 — 하루 rushPerDay 번까지. 한도가 없을 땐 12시간 연구 하나에 광고를 24번 연달아 볼 수 있었다.
+// 날짜는 S.rs 안에 따로 센다(rushDay·rushN) — 세이브 구조를 바꾸지 않고, daily.js 를 끌어오지 않아도 된다
+export const rushMax = () => L2.research.rushPerDay ?? Infinity;
+export const rushLeft = () => Math.max(0, rushMax() - (S.rs.rushDay === today() ? (S.rs.rushN || 0) : 0));
 /** 광고로 30분 단축 */
 export function rushResearch() {
-  if (!researchRunning() || researchReady()) return false;
+  if (!researchRunning() || researchReady() || rushLeft() < 1) return false;
+  if (S.rs.rushDay !== today()) { S.rs.rushDay = today(); S.rs.rushN = 0; }
+  S.rs.rushN = (S.rs.rushN || 0) + 1;
   S.rs.startAt -= 30 * 60000;
   return true;
 }

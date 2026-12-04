@@ -9,7 +9,7 @@ import { initUI, refresh, toast } from './ui.js';
 import { pendingOffline, claimOffline, fmtDuration } from './offline.js';
 import { fmt } from './logmath.js';
 import { autoBuyTick } from './stats.js';
-import { initAds, playRewarded, isNative } from './ads.js';
+import { initAds, playRewarded, isNative, adFailText } from './ads.js';
 import { renderSkillBar, renderFever } from './ui-skills.js';
 import { showTitle } from './ui-title.js';
 import * as sfx from './audio.js';
@@ -77,6 +77,13 @@ function showOfflineReward() {
   document.getElementById('offTime').textContent = fmtDuration(off.seconds) +
     (off.seconds > off.capped ? ' ' + t('off.capped', { h: B.offline.capHours }) : '');
   document.getElementById('offGold').textContent = '+ ' + fmt(off.Lgold);
+  // 2배(광고)는 오래 떠났다 온 사람에게만 — 잠깐 껐다 켤 때마다 작은 보상에 광고를 권하면 광고가 귀찮아진다
+  const adOk = off.seconds >= (B.offline.adMinMinutes ?? 0) * 60;
+  document.getElementById('offClaim2').style.display = adOk ? '' : 'none';
+  // 버튼이 하나뿐이면 '그냥 받기' 의 '그냥' 이 어색하다
+  const c1 = document.getElementById('offClaim');
+  c1.textContent = adOk ? t('off.claim') : t('off.claimOnly');
+  c1.dataset.i18n = adOk ? 'off.claim' : 'off.claimOnly';
   box.classList.add('on');
   document.getElementById('offClaim').onclick = () => {
     claimOffline(off, 1);
@@ -86,7 +93,7 @@ function showOfflineReward() {
     refresh();
   };
   document.getElementById('offClaim2').onclick = async () => {
-    if (!await playRewarded()) { toast(t('ad.notFinished')); return; }
+    if (!await playRewarded()) { toast(adFailText()); return; }
     claimOffline(off, 2);
     holdSaveTime(0);
     save();

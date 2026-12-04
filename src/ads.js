@@ -20,6 +20,9 @@ if (typeof navigator !== 'undefined' && navigator.userAgent.includes('MSAdsTest'
 const $ = id => document.getElementById(id);
 let admob = null;          // Capacitor AdMob 플러그인 (폰에서만)
 let ready = false;
+// 마지막 실패 이유 — 'nofill'(광고가 안 떴다) | 'closed'(떴는데 끝까지 안 봤다).
+// 예전엔 둘 다 "광고를 끝까지 봐야…" 라고 해서, 광고를 본 적도 없는 사람이 자기가 뭘 잘못했는지 헤맸다.
+let lastFail = 'nofill';
 
 const plugin = () => window.Capacitor?.Plugins?.AdMob ?? null;
 export const isNative = () => !!plugin();
@@ -88,7 +91,7 @@ async function playNative() {
   const id = unitId('rewarded');
   if (!id) return false;
 
-  let rewarded = false;
+  let rewarded = false, shown = false;
   let subReward = null, subDismiss = null, subFail = null;
   try {
     overlay(t('ad.preparing'), '');
@@ -103,7 +106,7 @@ async function playNative() {
     await new Promise(resolve => {
       let done = false;
       const finish = () => { if (!done) { done = true; resolve(); } };
-      on('onRewardedVideoAdDismissed', finish).then(s => { subDismiss = s; });
+      on('onRewardedVideoAdDismissed', () => { shown = true; finish(); }).then(s => { subDismiss = s; });
       on('onRewardedVideoAdFailedToShow', finish).then(s => { subFail = s; });
       admob.showRewardVideoAd().catch(finish);
       setTimeout(finish, 120000);          // 콜백이 끊겨도 영원히 멈추지 않게
@@ -114,8 +117,13 @@ async function playNative() {
     hideOverlay();
     for (const s of [subReward, subDismiss, subFail]) { try { s?.remove?.(); } catch {} }
   }
+  // 준비 실패(재고 없음·네트워크)·표시 실패·시간 초과는 전부 '안 떴다'. 닫힘 신호가 왔는데 보상이 없으면 '중간에 닫았다'
+  if (!rewarded) lastFail = shown ? 'closed' : 'nofill';
   return rewarded;
 }
+
+/** playRewarded() 가 false 일 때 띄울 안내 — 광고가 안 떴는지, 중간에 닫았는지에 따라 다르다 */
+export const adFailText = () => lastFail === 'closed' ? t('ad.notFinished') : t('ad.unavailable');
 
 /**
  * 보상형 광고를 재생한다.
@@ -129,6 +137,7 @@ export async function playRewarded() {
 }
 
 async function playRewardedInner() {
+  lastFail = 'nofill';
   // 광고 중단 기간엔 보상을 그대로 준다. 아래 '실광고를 띄울 수 없어 보상을 건너뜁니다'
   // 분기로 흘러가면 폰에서 리워드 버튼이 통째로 먹통이 된다.
   if (!ADS_ENABLED) return simulate();

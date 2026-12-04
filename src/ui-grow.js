@@ -4,7 +4,7 @@ import { B, isBoss } from './balance.js';
 import { S, save } from './state.js';
 import * as L2 from './layer2.js';
 import * as PR from './prestige.js';
-import { playRewarded } from './ads.js';
+import { playRewarded, adFailText } from './ads.js';
 import { enterStage, MODE } from './combat.js';
 import { evoPrefix, evoStage, evoNextTier } from './sprites.js';
 import { monTier } from './companions.js';
@@ -103,7 +103,7 @@ function renderMine() {
       const r = +el.dataset.r, c = +el.dataset.c;
       if (bombMode) {
         bombMode = false;
-        if (!await playRewarded()) { renderGrow(); ctx.toast(t('ad.notFinished')); return; }
+        if (!await playRewarded()) { renderGrow(); ctx.toast(adFailText()); return; }
         const res = L2.bombAt(r, c);
         if (res) show(res); else { after(); ctx.toast(t('mine.bombFail')); }
         return;
@@ -301,7 +301,7 @@ function renderResearch() {
          ${ready
            ? `<button id="rsGet" class="ok">${t('rsch.get')}<span class="c">Lv.${lv + 1}</span></button>`
            : running
-             ? `<button id="rsRush" class="ad">${t('rsch.rush')}<span class="c">${t('rsch.ad')}</span></button>`
+             ? `<button id="rsRush" class="ad" ${L2.rushLeft() < 1 ? 'style="opacity:.45"' : ''}>${t('rsch.rush')}<span class="c">${t('rsch.adLeft', { n: L2.rushLeft(), m: L2.rushMax() })}</span></button>`
              : `<button id="rsStart" ${S.ore >= cost ? '' : 'disabled'}>${t('rsch.start')}<span class="c">🪨 ${n0(cost)}</span></button>`}
        </div>
      </div>`;
@@ -311,7 +311,9 @@ function renderResearch() {
   if (b2) b2.onclick = () => { if (L2.collectResearch()) { after(); ctx.toast(t('rsch.done', { n: L2.researchLv() })); } };
   const b3 = $('rsRush');
   if (b3) b3.onclick = async () => {
-    if (!await playRewarded()) { ctx.toast(t('ad.notFinished')); return; }
+    // 하루 한도 — 광고를 띄우기 전에 막는다. disabled 로 두면 눌러도 아무 말이 없어 흐리게만 하고 이유를 알린다
+    if (L2.rushLeft() < 1) { ctx.toast(t('rsch.noRush')); return; }
+    if (!await playRewarded()) { ctx.toast(adFailText()); return; }
     if (L2.rushResearch()) after();
   };
 }

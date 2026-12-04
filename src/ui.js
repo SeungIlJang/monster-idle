@@ -11,7 +11,7 @@ import * as RELIC from './relics.js';
 import * as PR from './prestige.js';
 import * as DQ from './daily.js';
 import * as L2 from './layer2.js';
-import { playRewarded } from './ads.js';
+import { playRewarded, adFailText } from './ads.js';
 import { initGrow, renderGrow } from './ui-grow.js';
 import { initDev } from './ui-dev.js';
 import { initGacha, renderGacha } from './ui-gacha.js';
@@ -167,7 +167,7 @@ function renderDungeon() {
   const run = async (k, useAd) => {
     if (useAd) {
       if (DUN.adLeft(k) < 1) { toast(t('dun.noAds')); return; }
-      if (!await playRewarded()) { toast(t('ad.notFinished')); return; }
+      if (!await playRewarded()) { toast(adFailText()); return; }
     }
     const res = DUN.enter(k, dSel[k], useAd);
     if (!res) { toast(t('dun.cant')); return; }

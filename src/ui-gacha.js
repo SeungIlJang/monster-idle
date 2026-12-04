@@ -3,7 +3,7 @@
 import { B } from './balance.js';
 import { S, save } from './state.js';
 import * as G from './gacha.js';
-import { playRewarded } from './ads.js';
+import { playRewarded, adFailText } from './ads.js';
 import * as sfx from './audio.js';
 import { t } from './i18n.js';
 import { rarSuffix } from './sprites.js';
@@ -80,7 +80,7 @@ export function renderGacha() {
   $('gP10').onclick = () => show(G.pull(gBanner, 10));
   $('gPF').onclick = async () => {
     if (G.freeLeft(gBanner) < 1) { ctx.toast(t('gacha.noFree')); return; }
-    if (!await playRewarded()) { ctx.toast(t('ad.notFinished')); return; }
+    if (!await playRewarded()) { ctx.toast(adFailText()); return; }
     const r = G.freePull(gBanner);
     if (r) show(r);
   };
