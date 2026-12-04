@@ -1388,7 +1388,7 @@ AdMob 정지가 끝나 `ADS_ENABLED = true` 로 배포했는데 "광고 안 나�
    `admob.addListener(…).then` 이 TypeError 로 광고 흐름 전체를 끊었다. `ads.js` 의 `on()` 이 `Promise.resolve` 로 감싼다.
 
 검증(헤드리스, androidBridge 를 네이티브처럼 흉내): 플랫폼 android 로 인식 → `AdMob.initialize` → 리스너 3개 → `prepareRewardVideoAd(실제 단위 ID)` →
-`showRewardVideoAd` → 보상 이벤트 → 보상 지급 → 리스너 해제. 일반 브라우저는 예전처럼 시뮬레이션. **실기기 확인은 사용자 폰에서.**
+`showRewardVideoAd` → 보상 이벤트 → 보상 지급 → 리스너 해제. 일반 브라우저는 예전처럼 시뮬레이션. **2026-12-04 사용자 폰에서 실제 광고가 뜨는 것 확인.**
 
 ### 안드로이드 빌드
 
