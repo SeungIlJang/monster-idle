@@ -37,11 +37,11 @@ function unitId(kind) {
   return v;
 }
 
-// ⚠️ 광고 전면 중단 (2026-11-03 ~ 2026-12-02 AdMob 계정 정지)
-// 무효 트래픽으로 정지됐고 기간 중 추가 위반이면 영구 정지라 광고 요청 자체를 끊는다.
-// 12/2 이후 되살리려면 true 로 바꾸고 `npm run deploy` 로 games/monsteridle/ 까지 갱신할 것.
-// 소스만 고치면 앱은 OTA 로 옛 사본을 계속 받는다.
-const ADS_ENABLED = false;
+// 광고 스위치. 2026-11-03 ~ 2026-12-02 AdMob 계정 정지 동안 false 로 광고 요청 자체를 끊었다(무효 트래픽 —
+// 기간 중 추가 위반이면 영구 정지였다). 2026-12-04 정지가 끝나 되살렸다.
+// 다시 끊어야 하면 false 로 바꾸고 `npm run deploy` 로 games/monsteridle/ 까지 갱신할 것 —
+// 소스만 고치면 앱은 OTA 로 옛 사본을 계속 받는다. false 인 동안 보상은 시뮬레이션으로 그대로 준다(playRewardedInner).
+const ADS_ENABLED = true;
 
 export async function initAds() {
   if (!ADS_ENABLED) return false;
