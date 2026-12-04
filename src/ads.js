@@ -92,15 +92,19 @@ async function playNative() {
   let subReward = null, subDismiss = null, subFail = null;
   try {
     overlay(t('ad.preparing'), '');
-    subReward = await admob.addListener('onRewardedVideoAdReward', () => { rewarded = true; });
+    // addListener 는 @capacitor/core 를 거치면 Promise 를, Capacitor 가 넣는 날것(window.Capacitor.Plugins.AdMob)은
+    // { remove } 객체를 돌려준다. 이 게임은 번들러 없이 날것을 쓰므로 .then 을 바로 부르면 TypeError 로 광고 전체가
+    // 실패했다(2026-12-04 발견). on() 으로 감싸 둘 다 받는다.
+    const on = (ev, fn) => Promise.resolve(admob.addListener(ev, fn));
+    subReward = await on('onRewardedVideoAdReward', () => { rewarded = true; });
     await admob.prepareRewardVideoAd({ adId: id, isTesting: CFG.useTest });
     hideOverlay();
 
     await new Promise(resolve => {
       let done = false;
       const finish = () => { if (!done) { done = true; resolve(); } };
-      admob.addListener('onRewardedVideoAdDismissed', finish).then(s => { subDismiss = s; });
-      admob.addListener('onRewardedVideoAdFailedToShow', finish).then(s => { subFail = s; });
+      on('onRewardedVideoAdDismissed', finish).then(s => { subDismiss = s; });
+      on('onRewardedVideoAdFailedToShow', finish).then(s => { subFail = s; });
       admob.showRewardVideoAd().catch(finish);
       setTimeout(finish, 120000);          // 콜백이 끊겨도 영원히 멈추지 않게
     });

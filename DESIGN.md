@@ -1366,10 +1366,29 @@ C-11 의 1시간 측정에서 새 몬스터가 **1종**(3분째 그릭)뿐이었
    비어 있으면, 테스트 광고로 흘러가지 않고 **보상을 주지 않으며 콘솔에 경고**를 찍는다.
    구버전은 리워드 실ID 가 `ca-app-pub-0000…` 인 채로 출시 직전까지 갔다.
 2. **AdMob 앱 ID 는 매니페스트에 있어야 한다.** 없으면 SDK 가 앱 시작과 동시에 예외를 던진다.
-   `AndroidManifest.xml` 에 테스트 앱 ID 를 넣어 뒀다 — 앱 ID 는 `~`, 광고 단위 ID 는 `/` 로
+   `AndroidManifest.xml` 에 앱 ID 를 넣는다(처음엔 테스트 ID, v1.0.5 부터 실제 `ca-app-pub-9017259597860535~5020281909`) — 앱 ID 는 `~`, 광고 단위 ID 는 `/` 로
    구분자가 달라서 헷갈리기 쉽다.
 
 배너는 꺼 뒀다(`banner.enabled: false`). 하단 네비와 광산 타일 그리드에 겹쳐서, 켜려면 본문 여백 처리가 같이 필요하다.
+
+### 원격(OTA) 페이지엔 Capacitor 브리지가 없었다 — 광고가 한 번도 실제로 안 떴다 (2026-12-04)
+
+AdMob 정지가 끝나 `ADS_ENABLED = true` 로 배포했는데 "광고 안 나와". 두 가지가 겹쳐 있었다.
+
+1. **원격 페이지에 `window.Capacitor` 가 없다.** OTA 로더는 `https://seungiljang.github.io/games/monsteridle/` 로 **이동**하는데(import.meta.url 이
+   원격 기준이어야 그림 경로가 맞는다), Capacitor 6 은 브리지 스크립트를 **앱 출처(https://localhost)에만** 넣는다
+   (`Bridge.loadWebView` 의 `addDocumentStartJavaScript(…, Collections.singleton(allowedOrigin))`). 그래서 원격에선 `Plugins.AdMob` 이 없어
+   `isNative()` 가 false 였고, 광고는 늘 2초 시뮬레이션이었다.
+   다만 네이티브 통로 `window.androidBridge` 는 allowNavigation 출처에도 열려 있다(`MessageHandler` 가 `getAllowedOriginRules` 로 등록).
+   → `index.html` 머리에서 **androidBridge 가 있고 Plugins.AdMob 이 없을 때만** `src/vendor/capacitor-native-bridge.js`(앱과 같은 6.2.2 판 그대로)와
+   `src/vendor/cap-remote-plugins.js`(앱이 넣는 플러그인 껍데기를 흉내 — AdMob 메서드 전부)를 불러 채운다. 새 AAB 없이 OTA 로 고쳐진다.
+   브라우저엔 androidBridge 가 없어 아무 일도 없고, 오프라인 폴백(앱 출처)은 Capacitor 가 이미 채워서 건너뛴다.
+   껍데기엔 **앱에 들어 있는 플러그인만** 적는다(`android/app/src/main/assets/capacitor.plugins.json` — 지금 AdMob 하나). 플러그인을 더 넣은 AAB 를 내면 여기도 적을 것.
+2. **날것 `addListener` 는 Promise 가 아니다.** `@capacitor/core` 를 거치면 Promise 지만 Capacitor 가 넣는 날것은 `{ remove }` 객체라
+   `admob.addListener(…).then` 이 TypeError 로 광고 흐름 전체를 끊었다. `ads.js` 의 `on()` 이 `Promise.resolve` 로 감싼다.
+
+검증(헤드리스, androidBridge 를 네이티브처럼 흉내): 플랫폼 android 로 인식 → `AdMob.initialize` → 리스너 3개 → `prepareRewardVideoAd(실제 단위 ID)` →
+`showRewardVideoAd` → 보상 이벤트 → 보상 지급 → 리스너 해제. 일반 브라우저는 예전처럼 시뮬레이션. **실기기 확인은 사용자 폰에서.**
 
 ### 안드로이드 빌드
 
