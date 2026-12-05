@@ -418,7 +418,7 @@ function drawSky(base) {
     // 강화가 붙은 것만 작게 표시한다 — 전부 띄우면 하늘이 글자밭이 된다
     if (c.enh > 0) {
       ctx.globalAlpha = 1;
-      ctx.font = '800 9px system-ui';
+      ctx.font = '800 9px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = 'rgba(12,18,34,.8)';
       ctx.lineWidth = 2.5;
@@ -688,7 +688,7 @@ function drawTier(cx, cy, size, tier, strength = 1, layer = 'back') {
     // ⑤ 최고 단계 — 머리 위 별
     if (tier >= 5) {
       ctx.globalAlpha = strength;
-      ctx.font = Math.round(size * 0.3) + 'px system-ui';
+      ctx.font = Math.round(size * 0.3) + 'px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.shadowColor = tierRGBA(5, 1); ctx.shadowBlur = 8;
       ctx.fillStyle = tierRGBA(5, 1);
@@ -986,11 +986,11 @@ export function render(dt) {
   ctx.lineWidth = 3;
   const me = B.roster.monsters.find(m => m.key === S.mon);
   const nameY = feet - pH - 38, hpY = feet - pH - 26;
-  ctx.font = '800 12px system-ui';
+  ctx.font = '800 12px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
   ctx.strokeText((me ? me.name : tr('rd.monster')), W * 0.30, nameY);
   ctx.fillStyle = ALLY;
   ctx.fillText((me ? me.name : tr('rd.monster')), W * 0.30, nameY);
-  ctx.font = '600 10px system-ui';
+  ctx.font = '600 10px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
   ctx.strokeText('HP ' + fmt(R.Lhp), W * 0.30, hpY);
   ctx.fillStyle = '#cfdcf2';
   ctx.fillText('HP ' + fmt(R.Lhp), W * 0.30, hpY);
@@ -1074,7 +1074,7 @@ export function render(dt) {
     if (e.healT > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, e.healT * 2.2);
-      ctx.font = '800 10px system-ui';
+      ctx.font = '800 10px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = 'rgba(12,18,34,.8)'; ctx.lineWidth = 2.5;
       ctx.strokeText('+', ex, ey - h - 12);
@@ -1228,7 +1228,7 @@ export function render(dt) {
     // 연쇄 수 — 리드 위에 뜬다. 숫자가 없으면 "뭔가 밝아졌다" 로만 읽힌다.
     ctx.globalAlpha = Math.min(1, fade * 1.2);
     ctx.textAlign = 'center';
-    ctx.font = `800 ${Math.round(13 + heat * 9)}px system-ui`;
+    ctx.font = `800 ${Math.round(13 + heat * 9)}px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif`;
     ctx.strokeStyle = 'rgba(40,16,4,.85)'; ctx.lineWidth = 3;
     // 이름표(feet-pH-38)·HP(feet-pH-26) 위로 올린다 — 겹치면 둘 다 안 읽힌다
     const cy = feet - pH - 56;
@@ -1273,7 +1273,7 @@ export function render(dt) {
     const en = enrage();
     const label = '👑 ' + lead.name + (en > 1 ? '  🔥×' + en.toFixed(1) : '');
     ctx.fillStyle = en > 1 ? '#ff7a5a' : FOE;
-    ctx.font = '800 13px system-ui';
+    ctx.font = '800 13px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
     ctx.strokeStyle = 'rgba(30,20,10,.7)'; ctx.lineWidth = 3;
     // 보스는 W*0.66 에 선다(위 drawn 참고). 이름표도 같은 x 여야 머리 위에 온다.
     ctx.strokeText(label, W * 0.66, feet - eH - 46);
@@ -1380,11 +1380,11 @@ export function render(dt) {
       ctx.fillRect(fx - 2, fy - 2, 4, 4);
       continue;
     }
-    if (f.type === 'foe') { ctx.fillStyle = '#ff6b6b'; ctx.font = '800 14px system-ui'; }
-    else if (f.type === 'skill') { ctx.fillStyle = '#b59bff'; ctx.font = '800 20px system-ui'; }
-    else if (f.type === 'crit') { ctx.fillStyle = '#ffe24a'; ctx.font = '800 22px system-ui'; }
-    else if (f.type === 'gold') { ctx.fillStyle = '#ffd34d'; ctx.font = '800 15px system-ui'; }
-    else { ctx.fillStyle = '#fff'; ctx.font = '800 16px system-ui'; }
+    if (f.type === 'foe') { ctx.fillStyle = '#ff6b6b'; ctx.font = '800 14px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif'; }
+    else if (f.type === 'skill') { ctx.fillStyle = '#b59bff'; ctx.font = '800 20px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif'; }
+    else if (f.type === 'crit') { ctx.fillStyle = '#ffe24a'; ctx.font = '800 22px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif'; }
+    else if (f.type === 'gold') { ctx.fillStyle = '#ffd34d'; ctx.font = '800 15px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif'; }
+    else { ctx.fillStyle = '#fff'; ctx.font = '800 16px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif'; }
     ctx.strokeStyle = 'rgba(30,20,10,.75)';
     ctx.lineWidth = 3;
     ctx.strokeText(f.text, fx, fy);
@@ -1405,16 +1405,16 @@ export function render(dt) {
     ctx.globalAlpha = a;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd34d';
-    ctx.font = '800 15px system-ui';
+    ctx.font = '800 15px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
     ctx.fillText(tr('rd.newUnlock'), W * 0.5, by - 8);
     ctx.fillStyle = '#fff6c9';
-    ctx.font = '800 13px system-ui';
+    ctx.font = '800 13px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
     ctx.fillText(R.banner, W * 0.5, by + 14);
     ctx.globalAlpha = 1;
   } else if (R.bannerT > 0) {
     ctx.globalAlpha = Math.min(1, R.bannerT);
     ctx.fillStyle = '#fff6c9';
-    ctx.font = '800 20px system-ui';
+    ctx.font = '800 20px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
     ctx.strokeStyle = 'rgba(40,28,10,.8)';
     ctx.lineWidth = 4;
     ctx.strokeText(R.banner, W * 0.5, H * 0.18);
@@ -1445,7 +1445,7 @@ export function render(dt) {
       const left = gateSecondsLeft();
       if (isFinite(left)) {
         const urgent = left < 10;
-        ctx.font = '800 11px system-ui';
+        ctx.font = '800 11px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = urgent ? '#ff6b6b' : '#ffd34d';
         const soft = gateSoft();
@@ -1475,7 +1475,7 @@ export function render(dt) {
       ctx.globalAlpha = fade;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd34d';
-      ctx.font = '800 22px system-ui';
+      ctx.font = '800 22px "Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",system-ui,sans-serif';
       ctx.fillText(tr('rd.boss', { name: R.heroName }), W / 2, H * 0.42 + 8);
     }
     ctx.restore();

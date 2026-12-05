@@ -23,14 +23,19 @@ let ready = false;
 
 const plugin = () => window.Capacitor?.Plugins?.AdMob ?? null;
 export const isNative = () => !!plugin();
+// AdMob 은 Android 와 iOS 를 다른 앱으로 취급한다. iOS 에서는 iOS 용 단위 ID 만 쓴다 —
+// Android 용 ID 로 흘러가면 수익이 엉뚱한 앱에 잡히고 정책 위반이 된다.
+const isIos = () => window.Capacitor?.getPlatform?.() === 'ios';
 
 /** 지금 쓸 광고 단위 ID. 설정이 잘못되면 null */
 function unitId(kind) {
-  if (CFG.useTest) return CFG.test[kind];
-  const v = CFG.real?.[kind];
+  const ios = isIos();
+  if (CFG.useTest) return (ios ? CFG.testIos : CFG.test)?.[kind] ?? null;
+  const key = ios ? 'realIos' : 'real';
+  const v = CFG[key]?.[kind];
   if (!v) {
     console.warn(
-      `[ads] useTest=false 인데 real.${kind} 가 비어 있습니다. ` +
+      `[ads] useTest=false 인데 ${key}.${kind} 가 비어 있습니다. ` +
       `src/ads.json 에 AdMob 광고 단위 ID 를 넣으세요. 그때까지 광고 보상은 지급되지 않습니다.`);
     return null;
   }
@@ -41,12 +46,22 @@ function unitId(kind) {
 // 무효 트래픽으로 정지됐고 기간 중 추가 위반이면 영구 정지라 광고 요청 자체를 끊는다.
 // 12/2 이후 되살리려면 true 로 바꾸고 `npm run deploy` 로 games/monsteridle/ 까지 갱신할 것.
 // 소스만 고치면 앱은 OTA 로 옛 사본을 계속 받는다.
-const ADS_ENABLED = false;
+//
+// 2026-12-05: iOS 만 켠다. iOS 는 AdMob 에서 별도 앱(별도 단위 ID)이고 OTA 가 아니라 번들이 본체다.
+// Android 는 위 절차(true + npm run deploy)를 밟을 때까지 꺼 둔다.
+const ADS_ENABLED = isIos();
 
 export async function initAds() {
   if (!ADS_ENABLED) return false;
   const P = plugin();
   if (!P) return false;                   // 웹 — 시뮬로 간다
+  // iOS 추적 허용(ATT) — 아직 묻지 않았을 때만 한 번 묻는다. 거부해도 광고는 (비개인화로) 나온다.
+  if (isIos()) {
+    try {
+      const { status } = await P.trackingAuthorizationStatus();
+      if (status === 'notDetermined') await P.requestTrackingAuthorization();
+    } catch (e) { console.warn('[ads] 추적 허용 요청 실패', e); }
+  }
   try {
     await P.initialize({ initializeForTesting: CFG.useTest });
     admob = P;
@@ -99,8 +114,10 @@ async function playNative() {
     await new Promise(resolve => {
       let done = false;
       const finish = () => { if (!done) { done = true; resolve(); } };
-      admob.addListener('onRewardedVideoAdDismissed', finish).then(s => { subDismiss = s; });
-      admob.addListener('onRewardedVideoAdFailedToShow', finish).then(s => { subFail = s; });
+      // iOS 브리지의 addListener 는 Promise 가 아니라 핸들을 바로 돌려준다(.then 이 없다).
+      // Promise.resolve 로 감싸야 두 플랫폼에서 다 돈다 — 안 감싸면 iOS 에서 여기서 터져 광고가 안 뜬다.
+      Promise.resolve(admob.addListener('onRewardedVideoAdDismissed', finish)).then(s => { subDismiss = s; });
+      Promise.resolve(admob.addListener('onRewardedVideoAdFailedToShow', finish)).then(s => { subFail = s; });
       admob.showRewardVideoAd().catch(finish);
       setTimeout(finish, 120000);          // 콜백이 끊겨도 영원히 멈추지 않게
     });

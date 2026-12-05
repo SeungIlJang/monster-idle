@@ -8,7 +8,12 @@
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{height:100%;background:#080b18;overflow:hidden;color:#eef;
-    font-family:-apple-system,"Segoe UI","Malgun Gothic",system-ui,sans-serif}
+    font-family:"Apple SD Gothic Neo","Hiragino Sans","Apple Color Emoji",-apple-system,"Segoe UI","Malgun Gothic",system-ui,sans-serif}
+  /* iOS 26 WebKit 에서 -apple-system · system-ui 가 한글·일본어·이모지를 '?' 상자로 그린다(시뮬레이터에서 확인).
+     글꼴 이름을 직접 앞에 둬야 글자가 나온다. 일본어는 한자가 한국식 자형으로 나오지 않게 순서를 바꾼다. */
+  /* 버튼·입력칸은 body 글꼴을 물려받지 않고 시스템 글꼴을 쓴다 — 같은 문제로 글자가 깨진다 */
+  button,input,select,textarea{font-family:inherit}
+  html:lang(ja) body{font-family:"Hiragino Sans","Apple SD Gothic Neo","Apple Color Emoji",-apple-system,"Segoe UI",system-ui,sans-serif}
   #wrap{position:relative;display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:540px;margin:0 auto;background:#0a0d1e}
 
   /* HUD */
@@ -172,7 +177,7 @@
   /* 위아래를 어둡게 깔아야 글자가 읽힌다 */
   .tveil{position:absolute;inset:0;background:
      linear-gradient(180deg,rgba(6,9,22,.86) 0%,rgba(6,9,22,.25) 38%,rgba(6,9,22,.55) 72%,rgba(6,9,22,.95) 100%)}
-  .tmain{position:relative;padding:40px 20px 0;text-align:center;flex:0 0 auto}
+  .tmain{position:relative;padding:calc(40px + env(safe-area-inset-top)) 20px 0;text-align:center;flex:0 0 auto}
   .ttag{font-size:12px;letter-spacing:.14em;color:#9fd8ff;opacity:.9;margin-bottom:10px}
   .tname{font-size:40px;line-height:1.1;font-weight:900;color:#fff8e1;
          text-shadow:0 3px 0 #2a1d4a,0 0 22px rgba(120,180,255,.45);letter-spacing:-.01em}

@@ -19,7 +19,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 언어팩(src/i18n.js)이 localStorage 'monsteridle.lang' 을 먼저 본다 — 기기 언어와 상관없이 고정된다
 const LANG = (process.argv.find(a => a.startsWith('--lang=')) || '--lang=ko').slice(7);
 if (!['ko', 'en', 'ja'].includes(LANG)) { console.error('언어는 ko · en · ja'); process.exit(1); }
-const OUT = LANG === 'ko' ? path.join(ROOT, 'store-assets') : path.join(ROOT, 'store-assets', LANG);
+// SHOT_W · SHOT_H · SHOT_DSF · SHOT_OUT 로 규격과 저장 위치를 바꾼다 (App Store 6.9형: 430x932 · 3배 → 1290x2796)
+const VIEW = { width: +(process.env.SHOT_W || 540), height: +(process.env.SHOT_H || 960), deviceScaleFactor: +(process.env.SHOT_DSF || 2) };
+const OUT = process.env.SHOT_OUT ? path.resolve(ROOT, process.env.SHOT_OUT)
+  : LANG === 'ko' ? path.join(ROOT, 'store-assets') : path.join(ROOT, 'store-assets', LANG);
 const URL_BASE = process.env.SHOT_URL || 'http://localhost:5180/';
 const CHROME = process.env.CHROME_PATH ||
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -92,7 +95,7 @@ try {
     // 장면마다 새 탭을 쓴다. 앞 장면의 페이지가 살아 있으면 그쪽 pagehide → save() 가
     // 내가 심은 세이브를 덮어쓴다 (실제로 첫 장이 기본 세이브로 찍혔다).
     const page = await browser.newPage();
-    await page.setViewport({ width: 540, height: 960, deviceScaleFactor: 2 });
+    await page.setViewport(VIEW);
     // 오리진을 먼저 잡고,
     await page.goto(URL_BASE, { waitUntil: 'domcontentloaded' });
     // **게임 스크립트가 돌기 전에** 심는다 — 경합이 없다
@@ -128,4 +131,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`완료 (${LANG}) — Play 스토어 휴대전화 규격 1080x1920 · ${path.relative(ROOT, OUT) || '.'}`);
+console.log(`완료 (${LANG}) — ${VIEW.width * VIEW.deviceScaleFactor}x${VIEW.height * VIEW.deviceScaleFactor} · ${path.relative(ROOT, OUT) || '.'}`);
