@@ -62,10 +62,13 @@ export function renderGacha() {
   // 버튼
   const cost1 = B.gacha.costPerPull, cost10 = cost1 * 10;
   const free = G.freeLeft(gBanner);
+  // 첫 뽑기 선물 — 광고 없이 1회, 하루 무료 횟수도 안 줄어든다. 전에는 젬 0개로 시작해서
+  // 처음 눌러 보는 뽑기가 광고부터 봐야 하는 버튼이었다(출석 80젬으로는 1회 100젬도 못 한다).
+  const gift = !S.tut.gift;
   $('gActions').innerHTML =
     `<button id="gP1" ${S.gem < cost1 ? 'disabled' : ''}>${t('gacha.p1')}<span class="c">💎 ${cost1}</span></button>
      <button id="gP10" ${S.gem < cost10 ? 'disabled' : ''}>${t('gacha.p10')}<span class="c">💎 ${cost10}</span></button>
-     <button id="gPF" class="free" ${free < 1 ? 'disabled' : ''}>${t('gacha.free')}<span class="c">${free} / ${B.gacha.freeAdPullsPerBanner}</span></button>
+     <button id="gPF" class="free" ${!gift && free < 1 ? 'disabled' : ''}>${gift ? t('gacha.gift') : t('gacha.free')}<span class="c">${gift ? t('gacha.giftSub') : `${free} / ${B.gacha.freeAdPullsPerBanner}`}</span></button>
      <button id="gFuse" class="fuse" ${G.hasFusable(gBanner) ? '' : 'disabled'}>${t('gacha.fuse')}<span class="c">${t('gacha.fuseHint')}</span></button>`;
 
   const show = res => {
@@ -79,6 +82,7 @@ export function renderGacha() {
   $('gP1').onclick = () => show(G.pull(gBanner, 1));
   $('gP10').onclick = () => show(G.pull(gBanner, 10));
   $('gPF').onclick = async () => {
+    if (!S.tut.gift) { S.tut.gift = 1; show(G.pull(gBanner, 1, { free: true })); return; }
     if (G.freeLeft(gBanner) < 1) { ctx.toast(t('gacha.noFree')); return; }
     if (!await playRewarded()) { ctx.toast(adFailText()); return; }
     const r = G.freePull(gBanner);

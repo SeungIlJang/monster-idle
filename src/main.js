@@ -12,6 +12,7 @@ import { autoBuyTick } from './stats.js';
 import { initAds, playRewarded, isNative, adFailText } from './ads.js';
 import { renderSkillBar, renderFever } from './ui-skills.js';
 import { showTitle } from './ui-title.js';
+import { startGuide } from './guide.js';
 import * as sfx from './audio.js';
 import { DEV } from './dev-flags.js';
 
@@ -104,7 +105,8 @@ function showOfflineReward() {
 }
 
 // 첫 화면 → (시작) → 오프라인 보상
-showTitle(showOfflineReward, () => sfx.init());   // 입력 핸들러 안에서 컨텍스트를 깨운다
+// 첫 안내(guide.js)도 타이틀 뒤에 시작한다 — 새 세이브면 손잡고 안내, 아니면 메뉴 설명 카드만 켜진다
+showTitle(() => { showOfflineReward(); startGuide(); }, () => sfx.init());   // 입력 핸들러 안에서 컨텍스트를 깨운다
 
 enterStage(S.st, MODE.RUN);
 refresh();

@@ -15,12 +15,15 @@ import { LgoldPerSec } from './offline.js';
 import { autoBuyTick, canClear, bestFarmStage } from './stats.js';
 import * as RELIC from './relics.js';
 import { unlocked as dungeonOpen } from './dungeon.js';
+import { visit } from './guide.js';
 
 const $ = id => document.getElementById(id);
 let ctx = { refresh: () => {}, toast: () => {}, onLeadChange: () => {} };
 export function initGrow(c) { ctx = { ...ctx, ...c }; }
 
 let growTab = 'mine';
+/** 지금 열린 작은 탭 — ❓ 가 이 탭의 설명을 띄운다(guide.js) */
+export const currentGrowTab = () => growTab;
 const GROW_TABS = [
   { k: 'mine', n: t('grow.tab.mine'), ic: '⛏️' },
   { k: 'mon', n: t('grow.tab.mon'), ic: '🐾' },
@@ -55,6 +58,8 @@ export function renderGrow() {
   else if (growTab === 'pres') renderPrestige();
   else if (growTab === 'relic') renderRelics();
   else renderResearch();
+  // 이 작은 탭을 처음 열었으면 설명 카드 한 번(guide.js). 패널이 열려 있을 때만 — 다른 화면에서 다시 그릴 때는 아니다
+  if ($('p_grow')?.classList.contains('on')) visit(growTab);
 }
 
 // ── 광산 (타일 채굴) ─────────────────────────────────────────

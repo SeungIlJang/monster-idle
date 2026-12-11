@@ -46,10 +46,12 @@ export function defaults() {
     relic: { shards: 0, n: 0 },    // 유물 조각 · 열린 수 (순서 고정이라 수만 저장)
     // 2단계 레이어
     shard: 0, ore: 0,
-    mine: { pick: 0, t: 0, day: '', bomb: 0, grid: null, top: 0, depth: 0 },
+    mine: { pick: B.layer2.mine.startPicks || 0, t: 0, day: '', bomb: 0, grid: null, top: 0, depth: 0 },
     monLv: {},                             // 몬스터별 레벨 (마스터리 포인트의 원천)
     mastery: { atk: 0, hp: 0, dps: 0 },
     rs: { lv: 0, startAt: 0 },             // 연구
+    // 첫 안내(guide.js). step: 0 아직 · 1~7 진행 중 · 99 끝 / seen: 설명 카드를 본 메뉴 / gift: 첫 뽑기 선물을 썼나 / fv: 피버를 눌러 봤나
+    tut: { step: 0, seen: {}, gift: 0, fv: 0 },
     t: Date.now(),     // 마지막 저장 시각 (오프라인 보상용)
   };
 }
@@ -102,6 +104,11 @@ function migrate(d) {
   // 포인트 자체는 몬스터 레벨에서 나오므로 지우는 건 '어디에 썼나' 뿐이다.
   if ((Number(d.v) || 1) < 2) for (const k of Object.keys(s.mastery)) s.mastery[k] = 0;
   s.rs = { ...base.rs, ...(d.rs || {}) };
+  // 첫 안내. tut 가 없는 세이브 = 안내가 생기기 전부터 하던 사람 — 손잡고 안내와 첫 뽑기 선물은 건너뛴다
+  // (막 시작한 세이브는 처음부터 보여 준다). 메뉴 설명 카드(seen)는 비워 둬서 메뉴마다 한 번은 보게 한다.
+  s.tut = { ...base.tut, ...(d.tut || {}) };
+  s.tut.seen = { ...(d.tut?.seen || {}) };
+  if (!d.tut && s.life > 1) { s.tut.step = 99; s.tut.gift = 1; }
   s.shard = Number.isFinite(s.shard) ? Math.max(0, Math.floor(s.shard)) : 0;
   s.ore = Number.isFinite(s.ore) ? Math.max(0, Math.floor(s.ore)) : 0;
   // 마스터리는 보유 포인트를 넘길 수 없다 (밸런스 변경으로 레벨이 줄었을 수 있다)

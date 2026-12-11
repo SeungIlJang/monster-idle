@@ -12,7 +12,8 @@ import * as PR from './prestige.js';
 import * as DQ from './daily.js';
 import * as L2 from './layer2.js';
 import { playRewarded, adFailText } from './ads.js';
-import { initGrow, renderGrow } from './ui-grow.js';
+import { initGrow, renderGrow, currentGrowTab } from './ui-grow.js';
+import { initGuide, guideTick, visit, replayGuide } from './guide.js';
 import { initDev } from './ui-dev.js';
 import { initGacha, renderGacha } from './ui-gacha.js';
 import { renderRoad } from './ui-road.js';
@@ -103,7 +104,8 @@ function renderUpgrade() {
       const got = buy(k, Math.max(1, n));
       // 성공했을 때만 울린다. 길게 누르기 연타는 audio.js 가 250ms 로 막는다.
       if (got > 0) { sfx.upgrade(); save(); refresh(); }
-      else toast(t('upg.noGold'));
+      // 자동 강화가 켜져 있으면 골드가 모이는 족족 쓰여서 늘 모자란다 — 고장이 아니라는 걸 알려 준다
+      else toast(S.autoBuy !== false ? t('upg.noGoldAuto') : t('upg.noGold'));
     };
   });
   const autoEl = $('mainUpg').querySelector('[data-auto]');
@@ -256,7 +258,10 @@ function renderDaily() {
        </div>
        <div style="font-size:13px;font-weight:800;margin:18px 0 2px">🌐 ${t('set.lang')}</div>
        <div class="sndRow">${LANGS.map(l => `<button data-lang="${l.code}" style="${l.code === LANG ? 'background:#2d4a9a;border-color:#6d8ef0;color:#fff' : ''}">${l.label}</button>`).join('')}</div>
-       <div class="note" style="margin-top:4px">${t('set.saved')}</div>`;
+       <div class="note" style="margin-top:4px">${t('set.saved')}</div>
+       <div style="font-size:13px;font-weight:800;margin:18px 0 2px">📖 ${t('set.guide')}</div>
+       <div class="sndRow"><button id="tutReplay">${t('tut.replay')}</button></div>
+       <div class="note" style="margin-top:4px">${t('set.guideNote')}</div>`;
   // 언어 — 저장하고 새로고침한다(i18n.setLang)
   $('dailyList').querySelectorAll('[data-lang]').forEach(el => el.onclick = () => {
     if (el.dataset.lang === LANG) return;
@@ -277,6 +282,7 @@ function renderDaily() {
     const p = DQ.claimAttend();
     if (p) { save(); renderDaily(); refresh(); toast(t('att.toast', { n: p.day, g: p.gem })); }
   };
+  $('tutReplay').onclick = replayGuide;      // 전투 화면으로 돌아가 첫 안내를 처음부터 다시 보여 준다
   // 소리 설정 — 게임 세이브가 아니라 audio.js 의 별도 키에 저장된다(진행 데이터를 건드리지 않는다)
   $('sndMute').onclick = () => { sfx.toggleMute(); renderDaily(); };
   $('sndVol').oninput = e => {
@@ -364,6 +370,7 @@ export function refresh() {
   // 환생 추천 · 영혼 트리에 올릴 수 있는 노드가 있으면 성장 탭에 점을 띄운다
   if (gr) gr.style.display = (L2.picks() >= L2.pickMax() || L2.masteryFree() > 0 || L2.researchReady()
     || PR.recommended() || (PR.unlocked() && PR.TREE.some(PR.canBuy))) ? 'block' : 'none';
+  guideTick();      // 첫 안내 — 가리킬 것의 위치를 다시 잡고, 조건이 찼으면 다음 걸음으로
 }
 
 /**
@@ -423,6 +430,8 @@ function setTab(name) {
   if (name !== 'battle') $('p_' + name)?.classList.add('on');
   PANEL_RENDER[name]?.();      // 탭을 열 때 한 번 그린다 (이후는 조작할 때만)
   refresh();
+  // 이 메뉴를 처음 열었으면 설명 카드 한 번(guide.js). 성장은 작은 탭마다 따로라 ui-grow 가 부른다
+  if (name === 'gacha' || name === 'dun' || name === 'daily') visit(name);
 }
 
 export function initUI() {
@@ -454,5 +463,6 @@ export function initUI() {
       location.reload();
     }
   };
+  initGuide({ tab: () => tab, growTab: currentGrowTab, setTab, refresh });
   setTab('battle');
 }

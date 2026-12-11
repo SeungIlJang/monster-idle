@@ -488,6 +488,41 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
   .ginv .cnt{font-size:12px;font-weight:800;opacity:.8}
   .ginv.ready{border-color:#2d7d46;background:#16301f}
 
+  /* ── 첫 안내 (src/guide.js) ──
+     코치: 패널(10)·네비(20) 위, 팝업(30) 아래. 가리키는 동안엔 아무것도 막지 않는다(pointer-events:none) —
+     고리의 큰 그림자가 주변을 어둡게만 한다. 읽기만 하는 말풍선(.msg)일 때만 화면을 덮는다. */
+  #coach{position:absolute;inset:0;z-index:25;display:none;pointer-events:none;overflow:hidden}
+  #coach.on{display:block}
+  #coach.msg{pointer-events:auto;background:rgba(5,8,20,.62)}
+  .cring{position:absolute;border:3px solid #ffd34d;border-radius:14px;pointer-events:none;
+    box-shadow:0 0 0 2000px rgba(5,8,20,.5)}
+  .cring::after{content:'';position:absolute;inset:-7px;border:2px solid #ffe27a;border-radius:inherit;
+    animation:cPulse .75s ease-in-out infinite alternate}
+  @keyframes cPulse{from{opacity:.25;transform:scale(1)}to{opacity:1;transform:scale(1.06)}}
+  .cbub{position:absolute;left:14px;right:14px;pointer-events:auto;
+    background:linear-gradient(#24337a,#182048);border:1px solid #6d8ef0;border-radius:16px;
+    padding:14px 16px 10px;font-size:14px;line-height:1.6;color:#eef2ff;box-shadow:0 8px 26px rgba(0,0,0,.55)}
+  .cbub b{color:#ffd34d}
+  .cbtns{display:flex;justify-content:space-between;align-items:center;margin-top:8px;min-height:30px}
+  #coachSkip{font-size:11px;opacity:.55;text-decoration:underline;cursor:pointer;padding:6px 4px}
+  #coachOk{border:none;border-radius:10px;background:#ffcf3a;color:#2a1e00;font-weight:800;
+    padding:9px 24px;font-size:14px;cursor:pointer}
+  /* ❓ — 패널 왼쪽 위(닫기 ✕ 의 맞은편) · 전투 화면 상태줄 */
+  .helpQ{position:absolute;top:max(env(safe-area-inset-top),12px);left:14px;width:24px;height:24px;
+    border-radius:50%;border:1.5px solid #6d8ef0;color:#a9bcff;font-weight:800;font-size:14px;line-height:1;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
+  #statusbar .helpQ{position:static;flex:0 0 auto;width:20px;height:20px;font-size:12px}
+  .modal .helpBox{width:min(92vw,380px);text-align:left;max-height:88%;overflow-y:auto}
+  .helpBox h3{text-align:center;margin-bottom:12px}
+  .helpBox ul{list-style:none;margin:0;padding:0}
+  .helpBox li{position:relative;padding:0 0 9px 16px;font-size:13px;line-height:1.55;color:#dfe6ff}
+  .helpBox li::before{content:'';position:absolute;left:3px;top:8px;width:6px;height:6px;border-radius:50%;background:#6d8ef0}
+  .helpBox li b{color:#ffd34d}
+  #helpDo{margin-top:2px;padding:10px 12px;border-radius:11px;background:#0f1a3d;border:1px solid #2f4690;
+    font-size:13px;line-height:1.5}
+  #helpDo b{color:#7fd07f;margin-right:4px}
+  .helpFoot{margin-top:10px;font-size:11px;opacity:.55;text-align:center}
+  #helpOk{background:#4a6bd0;color:#fff}
   #adOv{position:absolute;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
     flex-direction:column;gap:12px;background:rgba(3,4,10,.94)}
   #toast{position:absolute;top:84px;left:50%;transform:translateX(-50%);z-index:40;
@@ -573,6 +608,7 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
     <span id="mode" class="run" data-i18n="mode.run">도전 중</span>
     <span id="hint"></span>
     <button id="retryBtn" style="display:none" data-i18n="mode.retry">재도전</button>
+    <span class="helpQ" data-help="battle">?</span>
   </div>
 
   <div id="stageBar">
@@ -613,6 +649,7 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
   <!-- 가챠 -->
   <div class="panel" id="p_gacha">
     <span class="closeX" data-close>✕</span>
+    <span class="helpQ" data-help="gacha">?</span>
     <h2>🎲 <span data-i18n="gacha.title">뽑기</span></h2>
     <div class="bar" id="gBanners"></div>
     <div id="gHead"></div>
@@ -625,6 +662,7 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
   <!-- 성장 (2단계 레이어) -->
   <div class="panel" id="p_grow">
     <span class="closeX" data-close>✕</span>
+    <span class="helpQ" data-help="grow">?</span>
     <!-- 🌱 는 개발자 모드 입구다. 평범한 아이콘으로 보여야 해서 따로 꾸미지 않는다 -->
     <h2 id="devKey" style="cursor:pointer">🌱 <span data-i18n="grow.title">성장</span></h2>
     <div id="growRes"></div>
@@ -635,6 +673,7 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
   <!-- 던전 -->
   <div class="panel" id="p_dun">
     <span class="closeX" data-close>✕</span>
+    <span class="helpQ" data-help="dun">?</span>
     <h2>🗝️ <span data-i18n="dun.title">던전</span></h2>
     <div class="scroll" id="dunList"></div>
   </div>
@@ -649,6 +688,7 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
   <!-- 일일 -->
   <div class="panel" id="p_daily">
     <span class="closeX" data-close>✕</span>
+    <span class="helpQ" data-help="daily">?</span>
     <h2>📋 <span data-i18n="daily.title">일일</span></h2>
     <div class="scroll" id="dailyList"></div>
   </div>
@@ -692,6 +732,25 @@ if (window.androidBridge && !(window.Capacitor && window.Capacitor.Plugins && wi
     <div style="font-size:44px">📺</div>
     <div class="msg" style="font-size:16px;font-weight:800" data-i18n="ad.preparing">광고 준비 중…</div>
     <div class="sub" style="font-size:12px;opacity:.5"></div>
+  </div>
+
+  <!-- 첫 안내 — 지금 누를 것 하나를 가리킨다 (src/guide.js) -->
+  <div id="coach">
+    <div class="cring" id="coachRing"></div>
+    <div class="cbub" id="coachBub">
+      <div id="coachTxt"></div>
+      <div class="cbtns"><span id="coachSkip"></span><button id="coachOk"></button></div>
+    </div>
+  </div>
+  <!-- 메뉴 설명 카드 — 메뉴를 처음 열 때 한 번, 그 뒤로는 ❓ 로 -->
+  <div class="modal" id="helpOv">
+    <div class="box helpBox">
+      <h3 id="helpT"></h3>
+      <ul id="helpB"></ul>
+      <div id="helpDo"></div>
+      <div class="helpFoot" id="helpFoot"></div>
+      <button id="helpOk"></button>
+    </div>
   </div>
 
   <div id="toast"></div>
