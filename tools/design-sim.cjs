@@ -121,7 +121,8 @@ const isGate = s => GATE.on && s % GATE.every === 0;
 //   · 공격을 안 하니 그 수만큼 적 DPS 가 내려간다 (플레이어에게 유리)
 //   · 아군을 채우니 적 실효 체력이 오른다 (플레이어에게 불리)
 // 적의 13% 가 힐러(실측)라 어느 쪽이 큰지는 재 봐야 안다 — 그래서 구성을 정확히 모델링한다.
-const HEROES = B.roster.heroes;
+// 그림이 들어온 용사만 나온다(src/balance.js 가 매니페스트 hero 로 거른다) — 구역 순서와 힐러 비율이 그걸로 정해진다
+const HEROES = B.roster.heroes.filter((h, i) => i === 0 || require('../assets/manifest.json').hero?.[h.key]);
 const SCENE = D.stage.sceneEvery || D.stage.bossEvery;
 const hRot = s => HEROES[Math.floor((s - 1) / SCENE) % HEROES.length];
 const hPool = s => HEROES.slice(0, Math.min(HEROES.length, Math.floor((s - 1) / SCENE) + 1));
@@ -132,20 +133,34 @@ function hHash(a, b2, c) {
   h ^= h >>> 15; return h >>> 0;
 }
 const isSup = h => !!(h && h.support);
+/** 대표 말고 섞여 나오는 용사 — 직전 restZones 구역의 대표들 (src/balance.js restPool 과 같은 규칙) */
+function hRest(stage) {
+  const lead = hRot(stage), out = [];
+  for (let k = 1; k <= (D.stage.restZones ?? 2); k++) {
+    const s = stage - k * SCENE;
+    if (s < 1) break;
+    const h = hRot(s);
+    if (h !== lead && !out.includes(h)) out.push(h);
+  }
+  return out;
+}
 function foeAtSim(stage, wave, slot) {
   const lead = hRot(stage);
-  const rest = hPool(stage).filter(h => h !== lead);
+  const rest = hRest(stage);
   if (!rest.length) return lead;
   const h = hHash(stage, wave, slot);
   if (h % 100 < D.stage.leadFoePct) return lead;
   return rest[(h >>> 8) % rest.length];
 }
-/** 그 웨이브의 힐러 수 (src/balance.js fixSupportOnly 와 같은 규칙) */
+/** 그 웨이브의 힐러 수 (src/balance.js waveFoes 와 같은 규칙 — 대표 최소 1명 · fixSupportOnly) */
 function supportsIn(stage, wave, n) {
   if (ARG.healOff) return 0;
+  const lead = hRot(stage);
   let list = [...Array(n)].map((_, i) => foeAtSim(stage, wave, i));
+  if (n > 0 && !list.includes(lead)) list[hHash(stage, wave, 77) % n] = lead;
   if (list.length && list.every(isSup)) {
-    const alt = hPool(stage).filter(h => !isSup(h));
+    const near = hRest(stage).filter(h => !isSup(h));
+    const alt = near.length ? near : hPool(stage).filter(h => !isSup(h));
     if (alt.length) list[list.length - 1] = alt[hHash(stage, wave, 99) % alt.length];
   }
   return list.filter(isSup).length;
@@ -254,15 +269,19 @@ const GACHA = {
   types: B.gacha.itemTypes,                          // 종류가 많을수록 3개 모으기가 느리다
   R: B.gacha.rarities.length,
 };
+// 동료는 **그림이 들어온 종류만** 뽑힌다(src/gacha.js pullable). 그래서 동료 종류 수는 매니페스트에서 센다 —
+// 새 동료 그림을 들이면(tools/make-comp-rarity.mjs) 시뮬도 저절로 따라간다. 6 → 8종이면 30일 최고 −0.9%.
+const COMP_KINDS = Object.keys(require('../assets/manifest.json').comp || {}).length || GACHA.types;
+const typesOf = key => (key === 'comp' ? COMP_KINDS : GACHA.types);
 function bannerLv(pulls) {
   let lv = 1;
   for (let i = 0; i < GACHA.lvThresh.length; i++) if (pulls >= GACHA.lvThresh[i]) lv = i + 1;
   return lv;
 }
 /** 뽑기 1회를 "종류당 기대 보유량"에 더한다 */
-function addPull(cnt, pulls) {
+function addPull(cnt, pulls, types) {
   const t = GACHA.table[bannerLv(pulls) - 1];
-  for (let r = 0; r < GACHA.R; r++) cnt[r] += (t[r] / 100) / GACHA.types;
+  for (let r = 0; r < GACHA.R; r++) cnt[r] += (t[r] / 100) / types;
 }
 /** 같은 종류 3개 → 상위 1개. 게임의 일괄 융합과 같은 규칙 */
 function fuse(cnt) {
@@ -272,16 +291,16 @@ function fuse(cnt) {
   }
 }
 /** 보유 효과 합(%) — 가진 것 전부 */
-function ownSum(cnt) {
+function ownSum(cnt, types) {
   let s = 0;
-  for (let r = 0; r < GACHA.R; r++) s += GACHA.types * cnt[r] * GACHA.owned[r];
+  for (let r = 0; r < GACHA.R; r++) s += types * cnt[r] * GACHA.owned[r];
   return s;
 }
 /** 장착 효과 합(%) — 상위 등급부터 슬롯을 채운다 */
-function eqSum(cnt, slots) {
+function eqSum(cnt, slots, types) {
   let left = slots, s = 0;
   for (let r = GACHA.R - 1; r >= 0 && left > 0; r--) {
-    const have = Math.min(left, GACHA.types * cnt[r]);
+    const have = Math.min(left, types * cnt[r]);
     if (have > 0) { s += have * GACHA.equipped[r]; left -= have; }
   }
   return s;
@@ -292,6 +311,10 @@ function eqSum(cnt, slots) {
 // 장기 곡선이 죽는데(§6 ⚠️1), 마스터리·연구가 그 자리를 메운다.
 const L2 = B.layer2;
 const NOL2 = !!ARG.nolayer2;
+// 수집 몬스터 수 = **그림이 들어온 몬스터** (src/balance.js 가 매니페스트 mon 에 없는 몬스터를 게임에서 뺀다).
+// 예전엔 balance.json collect.monsters 에 손으로 적었는데, 종을 더할 때마다 맞춰 줘야 했다.
+// 12 → 16종이면 같은 조각으로 싼 저레벨이 늘어 총 레벨·마일스톤이 오른다: 30일 +2.1%, 365일 +5.9%.
+const MON_KINDS = B.roster.monsters.filter((m, i) => i === 0 || require('../assets/manifest.json').mon?.[m.key]).length;
 
 // ── 유물 (3단계 레이어) ──────────────────────────────────────
 // 마을 침공 던전(키 2개/일)에서 조각을 받아 정해진 순서로 유물을 연다.
@@ -359,11 +382,11 @@ function layer2Day(S, day = 0) {
   S.shards += m.shardPerDay * mult;
   S.ore += m.orePerDay * mult;
 
-  // 몬스터 10종을 고르게 키운다 → 레벨 비용이 레벨에 비례하므로 총 레벨은 조각의 제곱근
-  const unit = L2.collect.shardCostPerLevel / L2.collect.monsters;
+  // 몬스터 N종을 고르게 키운다 → 레벨 비용이 레벨에 비례하므로 총 레벨은 조각의 제곱근
+  const unit = L2.collect.shardCostPerLevel / MON_KINDS;
   S.monLv = Math.floor((-1 + Math.sqrt(1 + (8 * S.shards) / unit)) / 2);
-  const per = S.monLv / L2.collect.monsters;
-  S.milestones = L2.collect.monsters * L2.collect.milestoneLevels.filter(x => per >= x).length;
+  const per = S.monLv / MON_KINDS;
+  S.milestones = MON_KINDS * L2.collect.milestoneLevels.filter(x => per >= x).length;
 
   // 연구: 광석과 "하루 24시간"이 허락하는 만큼만
   const r = L2.research;
@@ -404,8 +427,8 @@ const activeSlots = (b, best) => b.slotUnlock.filter(u => best >= u).length;
 /** own/eq 는 자주 읽히므로 캐시한다 (뽑기 후와 스테이지 상승 시에만 갱신) */
 function refreshGacha(S) {
   for (const b of GACHA.banners) {
-    S.own[b.key] = ownSum(S.cnt[b.key]);
-    S.eqv[b.key] = eqSum(S.cnt[b.key], activeSlots(b, S.life));
+    S.own[b.key] = ownSum(S.cnt[b.key], typesOf(b.key));
+    S.eqv[b.key] = eqSum(S.cnt[b.key], activeSlots(b, S.life), typesOf(b.key));
   }
 }
 // CLI 오버라이드
@@ -679,7 +702,7 @@ function run() {
   const addPulls = () => {
     for (const k of GACHA.keys) {
       const n = Math.round(perBanner);
-      for (let i = 0; i < n; i++) { addPull(S.cnt[k], S.bp[k]); S.bp[k]++; }
+      for (let i = 0; i < n; i++) { addPull(S.cnt[k], S.bp[k], typesOf(k)); S.bp[k]++; }
       fuse(S.cnt[k]);          // 플레이어는 일괄 융합을 누른다고 본다
       S.pulls += n;
     }

@@ -4,7 +4,7 @@ import { B, isBoss } from './balance.js';
 import { S, save } from './state.js';
 import * as L2 from './layer2.js';
 import * as PR from './prestige.js';
-import { playRewarded } from './ads.js';
+import { playRewarded, adFailText } from './ads.js';
 import { enterStage, MODE } from './combat.js';
 import { evoPrefix, evoStage, evoNextTier } from './sprites.js';
 import { monTier } from './companions.js';
@@ -15,12 +15,15 @@ import { LgoldPerSec } from './offline.js';
 import { autoBuyTick, canClear, bestFarmStage } from './stats.js';
 import * as RELIC from './relics.js';
 import { unlocked as dungeonOpen } from './dungeon.js';
+import { visit } from './guide.js';
 
 const $ = id => document.getElementById(id);
 let ctx = { refresh: () => {}, toast: () => {}, onLeadChange: () => {} };
 export function initGrow(c) { ctx = { ...ctx, ...c }; }
 
 let growTab = 'mine';
+/** 지금 열린 작은 탭 — ❓ 가 이 탭의 설명을 띄운다(guide.js) */
+export const currentGrowTab = () => growTab;
 const GROW_TABS = [
   { k: 'mine', n: t('grow.tab.mine'), ic: '⛏️' },
   { k: 'mon', n: t('grow.tab.mon'), ic: '🐾' },
@@ -55,6 +58,8 @@ export function renderGrow() {
   else if (growTab === 'pres') renderPrestige();
   else if (growTab === 'relic') renderRelics();
   else renderResearch();
+  // 이 작은 탭을 처음 열었으면 설명 카드 한 번(guide.js). 패널이 열려 있을 때만 — 다른 화면에서 다시 그릴 때는 아니다
+  if ($('p_grow')?.classList.contains('on')) visit(growTab);
 }
 
 // ── 광산 (타일 채굴) ─────────────────────────────────────────
@@ -103,7 +108,7 @@ function renderMine() {
       const r = +el.dataset.r, c = +el.dataset.c;
       if (bombMode) {
         bombMode = false;
-        if (!await playRewarded()) { renderGrow(); ctx.toast(t('ad.notFinished')); return; }
+        if (!await playRewarded()) { renderGrow(); ctx.toast(adFailText()); return; }
         const res = L2.bombAt(r, c);
         if (res) show(res); else { after(); ctx.toast(t('mine.bombFail')); }
         return;
@@ -301,7 +306,7 @@ function renderResearch() {
          ${ready
            ? `<button id="rsGet" class="ok">${t('rsch.get')}<span class="c">Lv.${lv + 1}</span></button>`
            : running
-             ? `<button id="rsRush" class="ad">${t('rsch.rush')}<span class="c">${t('rsch.ad')}</span></button>`
+             ? `<button id="rsRush" class="ad" ${L2.rushLeft() < 1 ? 'style="opacity:.45"' : ''}>${t('rsch.rush')}<span class="c">${t('rsch.adLeft', { n: L2.rushLeft(), m: L2.rushMax() })}</span></button>`
              : `<button id="rsStart" ${S.ore >= cost ? '' : 'disabled'}>${t('rsch.start')}<span class="c">🪨 ${n0(cost)}</span></button>`}
        </div>
      </div>`;
@@ -311,7 +316,9 @@ function renderResearch() {
   if (b2) b2.onclick = () => { if (L2.collectResearch()) { after(); ctx.toast(t('rsch.done', { n: L2.researchLv() })); } };
   const b3 = $('rsRush');
   if (b3) b3.onclick = async () => {
-    if (!await playRewarded()) { ctx.toast(t('ad.notFinished')); return; }
+    // 하루 한도 — 광고를 띄우기 전에 막는다. disabled 로 두면 눌러도 아무 말이 없어 흐리게만 하고 이유를 알린다
+    if (L2.rushLeft() < 1) { ctx.toast(t('rsch.noRush')); return; }
+    if (!await playRewarded()) { ctx.toast(adFailText()); return; }
     if (L2.rushResearch()) after();
   };
 }

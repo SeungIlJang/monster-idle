@@ -1,12 +1,25 @@
 // balance.json 로더 + 파생 헬퍼.
 // 상수는 전부 balance.json 에만 있다 — 시뮬레이터(tools/design-sim.cjs)도 같은 파일을 읽는다.
 import { fromNum } from './logmath.js';
+import { MANIFEST } from './sprites.js';      // sprites.js 는 아무것도 import 하지 않는다 — 순환 없음
 
 const res = await fetch(new URL('./balance.json', import.meta.url));
 if (!res.ok) throw new Error('balance.json 로드 실패: ' + res.status);
 
 /** @type {any} */
 export const B = await res.json();
+
+// **그림이 들어온 몬스터만 게임에 넣는다** (매니페스트 mon 에 있는 것). 데이터를 먼저 넣고 그림은 나중에 오는데,
+// 그림 없는 몬스터가 해금되면 도감엔 '?' 가 뜨고 전장엔 안 그려진다 — 레벨·마일스톤은 오르는데 몸이 없다.
+// 여기서 거르면 해금·도감·수집·땅 동료·로드맵이 전부 B.roster.monsters 를 보므로 한 번에 숨는다.
+// 그림을 들이는 날(tools/make-mon.mjs 가 매니페스트에 적는 순간) 저절로 나타난다 — 시뮬도 같은 기준으로 센다
+// (design-sim.cjs MON_KINDS). 첫 몬스터(글룹)는 기본 리드라 무조건 남긴다.
+// 2026-11-16: 루트링·그리플링·요툰·임피(120~180층)가 이 상태로 그림을 기다린다 — docs/new-monsters-4-handoff.md
+B.roster.monsters = B.roster.monsters.filter((m, i) => i === 0 || MANIFEST.mon?.[m.key]);
+// 적 용사도 같다 — 그림 없는 용사가 구역 대표가 되면 그 구역 내내 빈 자리와 싸운다(보스까지).
+// 구역 순서(heroAt)가 이 배열을 돌므로 그림이 들어오는 날 순서가 한 번 밀린다(저장되는 값이 아니라 문제없다).
+// 2026-11-16: 로완·토르빈·할든·그레타가 이 상태로 그림을 기다린다 — docs/new-heroes-4-handoff.md
+B.roster.heroes = B.roster.heroes.filter((h, i) => i === 0 || MANIFEST.hero?.[h.key]);
 
 // 자주 쓰는 로그 상수를 미리 계산
 export const LG = {
@@ -118,17 +131,52 @@ function hash(a, b, c) {
  * 그렇다고 전부 균등하게 섞으면 이번엔 **"이 구역의 적" 이라는 감각이 사라진다** —
  * 36층부터는 8종이 다 풀린 상태라 모든 스테이지가 똑같은 8종 수프가 되고,
  * 새 용사가 등장하는 순간도 사건으로 읽히지 않는다.
- * 그래서 이번 구역의 용사를 leadFoePct 만큼 남기고 나머지를 과거 용사로 채운다.
+ * 그래서 이번 구역의 용사를 leadFoePct 만큼 남기고 나머지를 **직전 몇 구역의 용사**로 채운다.
+ *
+ * 나머지를 "지금까지 나온 전원" 에서 고르던 때(대표 45%)는 그래도 정신없었다 — 36~400층 측정에서
+ * 4기 웨이브에 평균 2.84종이 섞였고, 넷 다 다른 웨이브가 21%, 대표가 한 명도 없는 웨이브가 10.7%였다.
+ * 지금은 대표 65% + 직전 2구역(restZones)이라 "이 구역의 적 + 막 지나온 구역의 잔당" 으로 읽힌다.
  *
  * 밸런스 영향 없음 — LeHP/LeATK/LeGOLD 는 누가 나오든 스테이지와 보스 여부만 본다.
  */
+/** 대표 말고 섞여 나올 수 있는 용사 — 직전 restZones 구역의 대표들 (아직 안 나온 구역은 없다) */
+export function restPool(stage) {
+  const lead = heroAt(stage);
+  const out = [];
+  for (let k = 1; k <= (B.stage.restZones ?? 2); k++) {
+    const s = stage - k * sceneEvery();
+    if (s < 1) break;
+    const h = heroAt(s);
+    if (h !== lead && !out.includes(h)) out.push(h);
+  }
+  return out;
+}
+
 export function foeAt(stage, wave, slot) {
   const lead = heroAt(stage);
-  const rest = heroPool(stage).filter(h => h !== lead);
+  const rest = restPool(stage);
   if (!rest.length) return lead;                       // 아직 한 종류뿐 (1~5층)
   const h = hash(stage, wave, slot);
   if (h % 100 < B.stage.leadFoePct) return lead;
   return rest[(h >>> 8) % rest.length];
+}
+
+/**
+ * 웨이브 한 무리 — 뽑고, 고치고, 세운다. combat.spawnWave 가 이 순서 그대로 자리를 잡는다.
+ *  1) 자리마다 foeAt
+ *  2) 대표가 한 명도 없으면 한 자리를 대표로 — 그 구역의 적이라는 감각이 웨이브마다 끊기지 않게
+ *  3) 지원형만 남지 않게 (fixSupportOnly)
+ *  4) 진형: 근접 < 궁수 < 마법사 < 백마법사(roster.heroes[].row). 같은 줄 안에서는
+ *     **대표가 앞, 같은 용사끼리 붙여** 세운다 — 뽑힌 순서대로 두면 "카엘 사일러스 카엘" 처럼 갈라졌다(9%).
+ */
+export function waveFoes(stage, wave, n) {
+  const lead = heroAt(stage);
+  let list = [...Array(n)].map((_, i) => foeAt(stage, wave, i));
+  if (n > 0 && !list.includes(lead)) list[hash(stage, wave, 77) % n] = lead;
+  list = fixSupportOnly(list, stage, wave);
+  const order = h => B.roster.heroes.indexOf(h);
+  return list.slice().sort((a, b) => (a?.row || 0) - (b?.row || 0)
+    || (b === lead) - (a === lead) || order(a) - order(b));
 }
 
 /**
@@ -142,7 +190,9 @@ export function foeAt(stage, wave, slot) {
 export const isSupport = h => !!(h && h.support);
 export function fixSupportOnly(list, stage, wave) {
   if (!list.length || !list.every(isSupport)) return list;
-  const alt = heroPool(stage).filter(h => !isSupport(h));
+  // 섞여 나오는 풀(restPool)에서 먼저 찾는다 — 없을 때만 지금까지 나온 전원으로
+  const near = restPool(stage).filter(h => !isSupport(h));
+  const alt = near.length ? near : heroPool(stage).filter(h => !isSupport(h));
   if (!alt.length) return list;                        // 비지원형이 아직 없으면 어쩔 수 없다
   const out = list.slice();
   out[out.length - 1] = alt[hash(stage, wave, 99) % alt.length];

@@ -162,9 +162,42 @@ function showPanel() {
       ${devOnNote()}</div>
     <div class="devTabs">${TABS.map(([k, n]) => `<button data-dtab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div id="devSecBody">${S_.html}</div>
-    <div class="devErr" id="devErr"></div>`;
+    <div class="devErr" id="devErr"></div>
+    <button id="dvResetAll" class="devDanger">🧨 전체 초기화 — 처음 설치한 상태로</button>`;
   $('devBody').querySelectorAll('[data-dtab]').forEach(b => b.onclick = () => { tab = b.dataset.dtab; showPanel(); });
+  on('dvResetAll', resetAll);
   S_.bind();
+}
+
+/** 이 게임이 localStorage 에 둔 키 (세이브 · 소리 · 언어 …). 백업 슬롯은 뺀다.
+ *  같은 출처(seungiljang.github.io)를 다른 게임들도 쓰므로 localStorage.clear() 는 절대 안 된다 —
+ *  그러면 남의 세이브까지 지운다. 접두사로 우리 것만 고른다(나중에 키가 늘어도 따라온다). */
+function ownKeys() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === 'monsteridle' || k.startsWith('monsteridle.')) && k !== BAK) out.push(k);
+    }
+  } catch {}
+  return out;
+}
+
+/** 전체 초기화 — 세이브와 설정을 지우고 새로고침한다. 처음 설치한 것과 같은 상태가 된다
+ *  (언어는 기기 언어로, 소리는 기본값으로). 전투 스위치(DEV)는 저장하지 않으니 새로고침으로 꺼진다.
+ *  백업 슬롯만 남긴다 — 지운 걸 되돌릴 유일한 길이라서. */
+function resetAll() {
+  let bak = null;
+  try { bak = JSON.parse(localStorage.getItem(BAK) || 'null'); } catch {}
+  const bakNote = bak
+    ? `백업 슬롯(${new Date(bak.at).toLocaleString('ko-KR')})은 남깁니다.`
+    : '백업이 없어서 되돌릴 수 없습니다. 필요하면 먼저 세이브 탭에서 백업하세요.';
+  if (!confirm(`전체 초기화\n\n세이브 · 소리 설정 · 언어 설정을 전부 지우고 처음 설치한 상태로 시작합니다.\n${bakNote}\n\n계속할까요?`)) return;
+  const keys = ownKeys();
+  wipe();                       // 세이브를 지우고 저장을 잠근다 — 떠날 때 저장이 다시 쓰지 않게
+  for (const k of keys) { try { localStorage.removeItem(k); } catch {} }
+  holdSaveTime(0);
+  location.reload();
 }
 
 /** 켜 둔 전투 스위치를 경고에 띄운다 — 켠 걸 잊고 플레이하면 체감이 전부 틀린다 */
@@ -446,7 +479,7 @@ SECTIONS.gacha = () => {
       ${sec('🎁 아이템 지급')}
       <div class="devGrid">
         <label class="devRow"><span>배너</span><select id="dvGB">${G.BANNERS.map(b => `<option value="${b.key}" ${b.key === giveBanner ? 'selected' : ''}>${b.icon || ''} ${b.name}</option>`).join('')}</select></label>
-        <label class="devRow"><span>아이템</span><select id="dvGI">${items.map(it => `<option value="${it.id}">${it.icon || ''} ${it.name}</option>`).join('')}</select></label>
+        <label class="devRow"><span>아이템</span><select id="dvGI">${items.map(it => `<option value="${it.id}">${it.icon || ''} ${it.name}${G.pullable(giveBanner).includes(it) ? '' : ' (그림 대기 — 하늘에 안 뜸)'}</option>`).join('')}</select></label>
         <label class="devRow"><span>등급</span><select id="dvGR">${G.RARITIES.map((r, i) => `<option value="${i}" ${i === G.RARITIES.length - 1 ? 'selected' : ''}>${r.name}</option>`).join('')}</select></label>
         ${row('dvGE', '강화', 0)}
         ${row('dvGN', '개수', 1)}
@@ -465,7 +498,7 @@ SECTIONS.gacha = () => {
         <label class="devRow"><span>등급</span><select id="dvAR">${G.RARITIES.map((r, i) => `<option value="${i}" ${i === G.RARITIES.length - 1 ? 'selected' : ''}>${r.name}</option>`).join('')}</select></label>
         ${row('dvAE', '강화', 10, '+1마다 효과 ×' + B.gacha.fuse.enhanceMul)}
       </div>
-      ${btns([['aSet', '6종 전부 이 등급·강화로 (교체)'], ['aUp', '보유 전부 강화 +1'], ['aSlots', '이 배너 슬롯 전부 열기']])}`,
+      ${btns([['aSet', `${G.pullable(allBanner).length}종 전부 이 등급·강화로 (교체)`], ['aUp', '보유 전부 강화 +1'], ['aSlots', '이 배너 슬롯 전부 열기']])}`,
     bind() {
       $('dvGB').onchange = e => { giveBanner = e.target.value; showPanel(); };
       on('dvApply', () => {
@@ -493,20 +526,21 @@ SECTIONS.gacha = () => {
         const top = G.RARITIES.length - 1;
         for (const b of G.BANNERS) {
           const inv = (S.inv[b.key] ||= {});
-          for (const it of G.CATALOG[b.key] || []) { const k = `${it.id}|${top}|0`; inv[k] = (inv[k] || 0) + 1; }
+          for (const it of G.pullable(b.key) || []) { const k = `${it.id}|${top}|0`; inv[k] = (inv[k] || 0) + 1; }
         }
         done('전 아이템 ' + G.RARITIES[top].name + ' 1개씩');
       });
-      $('dvAB').onchange = e => { allBanner = e.target.value; };
+      $('dvAB').onchange = e => { allBanner = e.target.value; $('aSet').textContent = `${G.pullable(allBanner).length}종 전부 이 등급·강화로 (교체)`; };
       on('aSet', () => {
         const f = form();
         const enh = f.int('dvAE', 0, 999);
         if (f.fail()) return;
         const b = $('dvAB').value, r = +$('dvAR').value, e = enh || 0;
         // 종류마다 1개씩 — 슬롯이 다 열려 있으면 전부 장착되고 동료는 하늘에 전부 뜬다
-        S.inv[b] = Object.fromEntries((G.CATALOG[b] || []).map(it => [`${it.id}|${r}|${e}`, 1]));
+        // 그림이 들어온 종류만(G.pullable) — 그림 없는 동료를 넣으면 슬롯만 먹고 하늘엔 안 뜬다
+        S.inv[b] = Object.fromEntries((G.pullable(b) || []).map(it => [`${it.id}|${r}|${e}`, 1]));
         const bn = G.BANNERS.find(x => x.key === b);
-        done(`${bn?.name || b} ${(G.CATALOG[b] || []).length}종 전부 ${G.RARITIES[r].name}${e ? ' +' + e : ''}`);
+        done(`${bn?.name || b} ${(G.pullable(b) || []).length}종 전부 ${G.RARITIES[r].name}${e ? ' +' + e : ''}`);
       });
       on('aUp', () => {
         const b = $('dvAB').value;
@@ -699,7 +733,7 @@ SECTIONS.save = () => {
       ${btns([['sExport', '내보내기'], ['sCopy', '복사'], ['sImport', '불러오기 (새로고침)']])}
       ${sec('🔄 기타')}
       ${btns([['sReload', '저장하고 새로고침']])}
-      <button id="dvWipe" class="devDanger">세이브 초기화</button>`,
+      <button id="dvWipe" class="devDanger">세이브만 초기화 (설정은 유지)</button>`,
     bind() {
       on('sBak', () => {
         localStorage.setItem(BAK, JSON.stringify({ at: Date.now(), life: S.life, s: ser() }));

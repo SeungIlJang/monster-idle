@@ -20,6 +20,9 @@ if (typeof navigator !== 'undefined' && navigator.userAgent.includes('MSAdsTest'
 const $ = id => document.getElementById(id);
 let admob = null;          // Capacitor AdMob 플러그인 (폰에서만)
 let ready = false;
+// 마지막 실패 이유 — 'nofill'(광고가 안 떴다) | 'closed'(떴는데 끝까지 안 봤다).
+// 예전엔 둘 다 "광고를 끝까지 봐야…" 라고 해서, 광고를 본 적도 없는 사람이 자기가 뭘 잘못했는지 헤맸다.
+let lastFail = 'nofill';
 
 const plugin = () => window.Capacitor?.Plugins?.AdMob ?? null;
 export const isNative = () => !!plugin();
@@ -42,14 +45,11 @@ function unitId(kind) {
   return v;
 }
 
-// ⚠️ 광고 전면 중단 (2026-11-03 ~ 2026-12-02 AdMob 계정 정지)
-// 무효 트래픽으로 정지됐고 기간 중 추가 위반이면 영구 정지라 광고 요청 자체를 끊는다.
-// 12/2 이후 되살리려면 true 로 바꾸고 `npm run deploy` 로 games/monsteridle/ 까지 갱신할 것.
-// 소스만 고치면 앱은 OTA 로 옛 사본을 계속 받는다.
-//
-// 2026-12-05: iOS 만 켠다. iOS 는 AdMob 에서 별도 앱(별도 단위 ID)이고 OTA 가 아니라 번들이 본체다.
-// Android 는 위 절차(true + npm run deploy)를 밟을 때까지 꺼 둔다.
-const ADS_ENABLED = isIos();
+// 광고 스위치. 2026-11-03 ~ 2026-12-02 AdMob 계정 정지 동안 false 로 광고 요청 자체를 끊었다(무효 트래픽 —
+// 기간 중 추가 위반이면 영구 정지였다). 2026-12-04 정지가 끝나 되살렸다.
+// 다시 끊어야 하면 false 로 바꾸고 `npm run deploy` 로 games/monsteridle/ 까지 갱신할 것 —
+// 소스만 고치면 앱은 OTA 로 옛 사본을 계속 받는다. false 인 동안 보상은 시뮬레이션으로 그대로 준다(playRewardedInner).
+const ADS_ENABLED = true;
 
 export async function initAds() {
   if (!ADS_ENABLED) return false;
@@ -103,21 +103,23 @@ async function playNative() {
   const id = unitId('rewarded');
   if (!id) return false;
 
-  let rewarded = false;
+  let rewarded = false, shown = false;
   let subReward = null, subDismiss = null, subFail = null;
   try {
     overlay(t('ad.preparing'), '');
-    subReward = await admob.addListener('onRewardedVideoAdReward', () => { rewarded = true; });
+    // addListener 는 @capacitor/core 를 거치면 Promise 를, Capacitor 가 넣는 날것(window.Capacitor.Plugins.AdMob)은
+    // { remove } 객체를 돌려준다. 이 게임은 번들러 없이 날것을 쓰므로 .then 을 바로 부르면 TypeError 로 광고 전체가
+    // 실패했다(2026-12-04 발견). on() 으로 감싸 둘 다 받는다.
+    const on = (ev, fn) => Promise.resolve(admob.addListener(ev, fn));
+    subReward = await on('onRewardedVideoAdReward', () => { rewarded = true; });
     await admob.prepareRewardVideoAd({ adId: id, isTesting: CFG.useTest });
     hideOverlay();
 
     await new Promise(resolve => {
       let done = false;
       const finish = () => { if (!done) { done = true; resolve(); } };
-      // iOS 브리지의 addListener 는 Promise 가 아니라 핸들을 바로 돌려준다(.then 이 없다).
-      // Promise.resolve 로 감싸야 두 플랫폼에서 다 돈다 — 안 감싸면 iOS 에서 여기서 터져 광고가 안 뜬다.
-      Promise.resolve(admob.addListener('onRewardedVideoAdDismissed', finish)).then(s => { subDismiss = s; });
-      Promise.resolve(admob.addListener('onRewardedVideoAdFailedToShow', finish)).then(s => { subFail = s; });
+      on('onRewardedVideoAdDismissed', () => { shown = true; finish(); }).then(s => { subDismiss = s; });
+      on('onRewardedVideoAdFailedToShow', finish).then(s => { subFail = s; });
       admob.showRewardVideoAd().catch(finish);
       setTimeout(finish, 120000);          // 콜백이 끊겨도 영원히 멈추지 않게
     });
@@ -127,8 +129,13 @@ async function playNative() {
     hideOverlay();
     for (const s of [subReward, subDismiss, subFail]) { try { s?.remove?.(); } catch {} }
   }
+  // 준비 실패(재고 없음·네트워크)·표시 실패·시간 초과는 전부 '안 떴다'. 닫힘 신호가 왔는데 보상이 없으면 '중간에 닫았다'
+  if (!rewarded) lastFail = shown ? 'closed' : 'nofill';
   return rewarded;
 }
+
+/** playRewarded() 가 false 일 때 띄울 안내 — 광고가 안 떴는지, 중간에 닫았는지에 따라 다르다 */
+export const adFailText = () => lastFail === 'closed' ? t('ad.notFinished') : t('ad.unavailable');
 
 /**
  * 보상형 광고를 재생한다.
@@ -142,6 +149,7 @@ export async function playRewarded() {
 }
 
 async function playRewardedInner() {
+  lastFail = 'nofill';
   // 광고 중단 기간엔 보상을 그대로 준다. 아래 '실광고를 띄울 수 없어 보상을 건너뜁니다'
   // 분기로 흘러가면 폰에서 리워드 버튼이 통째로 먹통이 된다.
   if (!ADS_ENABLED) return simulate();

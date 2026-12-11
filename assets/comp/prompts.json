@@ -44,6 +44,18 @@
       "name": "그림자",
       "icon": "👤",
       "scene": "a small shadow creature, flat charcoal-grey silhouette with soft ragged edges, a simple hunched blob shape with no features except two pale glowing dot eyes, slightly transparent at the bottom edge"
+    },
+    {
+      "id": "bee",
+      "name": "꼬마 꿀벌",
+      "icon": "🐝",
+      "scene": "a tiny round honeybee, muted amber-yellow body with two soft brown stripes, a fuzzy pale-cream collar, two small rounded translucent wings, two short antennae with round tips, a tiny stinger, two dot eyes, hovering — friendly and toy-like"
+    },
+    {
+      "id": "bonebird",
+      "name": "해골새",
+      "icon": "🦴",
+      "scene": "a tiny cute bird made of smooth ivory bones: a round skull-like head with two large dark round eye holes each holding a small pale-cyan dot glow, a short rounded beak, a simple rounded ribcage body, two small bony wings spread, hovering — friendly and toy-like, not scary"
     }
   ],
   "promptTemplate": "{common.style}. {item.scene}. {common.subordinate} {common.silhouette} {common.facing} {common.composition} {common.constraints}",
